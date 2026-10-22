@@ -1,0 +1,49 @@
+{
+	"gameID":"com.example.achievementtest",
+	"name":"My Awesome Game",
+	"author":"You, Inc",
+	"description":"The next (r)evolution in cranking technology.",
+	"version":"0.2",
+	"specVersion":"1.0.0",
+	"achievements": [
+		{
+			"id":"test_achievement",
+			"name":"Achievement 1 Name",
+			"description":"Achievement 1 Description",
+			"icon":"test",
+			"iconLocked":"test_locked",
+			"grantedAt":830000000
+		},
+		{
+			"id":"test_achievement_2",
+			"name":"Achievement 2 Name",
+			"description":"Achievement 2 Description",
+			"scoreValue":0,
+			"icon":"test",
+			"iconLocked":"test_locked"
+		},
+		{
+			"id":"test_achievement_3",
+			"name":"Achievement 3 Name",
+			"description":"Achievement 3 Description",
+			"icon":"test",
+			"progressMax":5,
+			"progress":2
+		},
+		{
+			"id":"test_achievement_4",
+			"name":"Achievement 4 Name",
+			"description":"Achievement 4 Description",
+			"isSecret":true,
+			"progressMax":5
+		},
+		{
+			"id":"test_achievement_5",
+			"name":"Achievement 5 Name",
+			"description":"Achievement 5 Description",
+			"isSecret":true,
+			"icon":"test",
+			"iconLocked":"test_locked"
+		}
+	]
+}

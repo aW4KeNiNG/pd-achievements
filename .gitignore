@@ -3,3 +3,12 @@
 test_game/achievements/*
 test_game/achievements/crossgame.lua
 test_game/achievements/toast_graphics.lua
+
+# C port build output
+c/build*/
+c/*/build*/
+c/*/*.pdx/
+c/*/Source/pdex.*
+
+# Playdate Simulator crash-reporter database, created when it runs from here
+.sentry-native/

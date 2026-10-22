@@ -1,0 +1,29 @@
+pdxinfo: PASS bytes=203 has_buildNumber=1
+scale: PASS w1=400 w2=200
+mkdir: nested_first=0 root=-1 game=-1 a=-1 b=-1 stat=0 isdir=1
+shared_read: write=1 kFileRead=1 kFileReadData=1 both=1
+stat_bundle: PASS ret=0 size=203 isdir=0
+json: will name=_root type=7 path=
+json: will name=grantedAt type=7 path=grantedAt
+json: table key=a type=3 int=5 path=grantedAt
+json: did name=grantedAt type=7 path=grantedAt
+json: table key=grantedAt type=7 int=0 path=_root
+json: will name=progress type=7 path=progress
+json: did name=progress type=7 path=progress
+json: table key=progress type=7 int=0 path=_root
+json: will name=list type=6 path=list
+json: array pos=1 type=3 path=list
+json: will name=list[2] type=7 path=list[2]
+json: table key=x type=3 int=2 path=list[2]
+json: did name=list[2] type=7 path=list[2]
+json: array pos=2 type=7 path=list
+json: did name=list type=6 path=list
+json: table key=list type=6 int=0 path=_root
+json: table key=s type=5 int=0 path=_root
+json: table key=f type=4 int=1 path=_root
+json: table key=t type=1 int=1 path=_root
+json: did name=_root type=7 path=t
+json: decodeString ret=1 outtype=7
+json: will name=_root type=7 path=
+json: error json decode_value() read unexpected character line 1
+json: decodeString(bad) ret=0

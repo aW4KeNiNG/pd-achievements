@@ -1,0 +1,6 @@
+name=PDA Verify
+author=PlaydateSquad
+description=Verifies SDK assumptions for the achievements C port.
+bundleID=com.playdatesquad.pdaverify
+version=0.1
+buildNumber=7
