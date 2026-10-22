@@ -6,7 +6,7 @@ Playdate Achievements is a community project establishing an open standard for a
 
 ## Introduction
 
-This repository provides three things:
+This repository provides four things:
 
 1. **Achievements Schema:** A [schema](achievements.schema.json) describing the open Playdate Achievements data storage format which _any_ game may use to adopt the standard.
 2. **Lua Achievements Reference Library:** A Lua library that games may use to implement the schema, which includes the following (optional) components:
@@ -18,13 +18,14 @@ This repository provides three things:
    - An in-game viewer to show achievements in your game
    - A notification system for showing toasts when players unlock achievements in your game
    - A module for reading the achievement data other games have saved
+4. **Zig Achievements Package:** A [Zig package](zig/README.md) for games written in Zig with playdate.zig. It builds the C library unchanged and adds a thin Zig API on top, so it offers the same (optional) components as the C library, which are described in the [C library's documentation](c/README.md).
 
 > [!NOTE]
 > If your game is written in another language you can still support Playdate Achievements. However, you’ll need to reference the [schema](achievements.schema.json) and write your achievement data directly to the `/Shared` folder at the path `/Shared/Achievements/[gameID]/Achievements.json`, where `gameID` matches the one specified in `achievements.json`.
 
 ## Documentation
 
-The documentation below is for the Lua reference library, which implements the open standard described in the [JSON schema](achievements.schema.json). The C library is documented separately in [c/README.md](c/README.md). When implementing Playdate Achievements, consider some [best practices](https://gurtt.dev/trophy-case/dev) for adding achievements to your game.
+The documentation below is for the Lua reference library, which implements the open standard described in the [JSON schema](achievements.schema.json). The C library is documented separately in [c/README.md](c/README.md), and the Zig package, which is built on it, in its own README (linked in the introduction). When implementing Playdate Achievements, consider some [best practices](https://gurtt.dev/trophy-case/dev) for adding achievements to your game.
 
 ### Quickstart
 

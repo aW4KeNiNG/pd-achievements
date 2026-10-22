@@ -12,3 +12,8 @@ c/*/Source/pdex.*
 
 # Playdate Simulator crash-reporter database, created when it runs from here
 .sentry-native/
+
+# Zig package build output
+.zig-cache/
+zig-out/
+zig-pkg/

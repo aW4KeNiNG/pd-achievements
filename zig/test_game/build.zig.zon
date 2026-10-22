@@ -1,0 +1,21 @@
+.{
+    .name = .pda_zig_test_game,
+    .version = "0.0.0",
+    .fingerprint = 0xe8a02064dcc05cf,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .playdate = .{
+            .path = "../../../la-abadia-del-crimen-playdate/external/playdate.zig",
+        },
+        .pd_achievements = .{
+            .path = "../..",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "pdxinfo",
+        "images",
+        "src",
+    },
+}
