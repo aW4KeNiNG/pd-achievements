@@ -130,7 +130,7 @@ Known deviations: the crank acceleration is an approximation of the Lua `acceler
 
 ## Differences from the Lua library
 
-- Errors are logged and reported through return values; the game is never halted.
+- Errors are logged and reported through return values; the game is never halted. Before a successful `pda_init` there is no `PlaydateAPI*` to log through, so calls such as `pda_grant` just return `false`.
 - `progress`, `progress_max` and `score_value` are integers.
 - Metadata comes from `pdxinfo`, which the C API does not expose directly; the library reads the file from the bundle.
 - UI integration is manual: the game calls the library's update function from its own update callback.

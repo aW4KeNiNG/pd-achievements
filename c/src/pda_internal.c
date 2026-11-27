@@ -175,7 +175,7 @@ bool pda__copy_file(PlaydateAPI* pd, const char* src, const char* dst)
 /* ---------- logging ---------- */
 void pda__log(PlaydateAPI* pd, bool quiet, const char* fmt, ...)
 {
-	if (quiet) return;
+	if (quiet || !pd) return;   /* no pd before pda_init succeeds: nothing to log through */
 	char* msg = NULL;
 	va_list args;
 	va_start(args, fmt);

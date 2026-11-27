@@ -121,6 +121,24 @@ TEST(get_info_and_is_granted_before_init_and_after)
 	ASSERT_FALSE(pda_is_granted("test_achievement_4"));
 }
 
+TEST(play_calls_before_init_or_after_failed_init_return_false)
+{
+	PlaydateAPI* pd = fake_pd_create();
+	ASSERT_FALSE(pda_grant("x"));                         /* no pd yet: nothing to log through */
+	ASSERT_FALSE(pda_revoke("x"));
+	ASSERT_FALSE(pda_advance("x", 1));
+	ASSERT_FALSE(pda_advance_to("x", 1));
+	pda_config_t c = base_config();
+	pda_achievement_def_t dup[2];
+	memcpy(dup, DEFS, sizeof dup); dup[1].id = dup[0].id;
+	c.achievements = dup; c.achievement_count = 2;
+	ASSERT_EQ_INT(pda_init(pd, &c), PDA_ERR_DUPLICATE_ID);
+	ASSERT_FALSE(pda_grant("test_achievement"));
+	ASSERT_FALSE(pda_revoke("test_achievement"));
+	ASSERT_FALSE(pda_advance("test_achievement", 1));
+	ASSERT_FALSE(pda_advance_to("test_achievement", 1));
+}
+
 TEST(icon_locked_without_icon_warns_but_is_accepted)
 {
 	PlaydateAPI* pd = fake_pd_create();
@@ -271,6 +289,7 @@ TEST_MAIN({
 	RUN(init_twice_is_rejected_and_zero_achievements_warns);
 	RUN(quiet_suppresses_logging);
 	RUN(get_info_and_is_granted_before_init_and_after);
+	RUN(play_calls_before_init_or_after_failed_init_return_false);
 	RUN(icon_locked_without_icon_warns_but_is_accepted);
 	RUN(score_helper);
 	RUN(grant_sets_time_once_and_emits);
