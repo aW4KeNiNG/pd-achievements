@@ -327,7 +327,6 @@ The test game shares its bundle ID with the C test game, so clear the data of on
 
 ## Known issues
 
-- Calling `grant`, `revoke`, `advance` or `advanceTo` before a successful `init` (a failed `init` leaves the same state) crashes inside the C library's logger, which has no API pointer yet. `isGranted` and `getInfo` do not log, so they just return `false` or `null`. Call `init` first, as in the Quickstart.
 - The deviations from the Lua library listed in the C README (toasts, viewer) apply here too.
 
 ## Status
