@@ -108,7 +108,11 @@ local defaultConfig = {
    -- Which achievement data to use. Normally you will set this to nil to have
    -- it retrieve the current game's data directly from the achievements
    -- library, but if you want to display a different game's data, you can get
-   -- the gameData using the crossgame module and pass it in here.
+   -- the gameData using the crossgame module and pass it in here. A config
+   -- without gameData always uses the current game; calling initialize() or
+   -- toast() with no config at all reuses the previous gameData. Switching to
+   -- another game drops any pending toasts, and automatic toasts (toastOnGrant,
+   -- toastOnAdvance) only appear while the current game's data is in use.
    gameData = nil,
 
    -- Normally the toast is rendered with a black dithered background. You can
@@ -320,8 +324,14 @@ function at.initialize(config)
    end
 
    if m then
-      at.reinitialize(config)
-      return
+      local gameData = config and (config.gameData or achievements.gameData)
+      if gameData and gameData.gameID ~= m.gameData.gameID then
+         -- Switching to another game's data: drop any pending toasts and reload.
+         at.destroy()
+      else
+         at.reinitialize(config)
+         return
+      end
    end
    config = at.setupDefaults(config)
 
@@ -940,11 +950,18 @@ function at.setVolume(v)
    if defaultConfig then defaultConfig.soundVolume = v end
 end
 
+-- Automatic toasts are only for the current game's achievements, so skip them
+-- while the toasts are set up with another game's data.
+local function usingLocalGameData()
+   local gameData = (m and m.gameData) or (savedConfig and savedConfig.gameData) or achievements.gameData
+   return achievements.gameData ~= nil and gameData.gameID == achievements.gameData.gameID
+end
+
 local originalGrantFunction = nil
 local function grantWithToast(achievementId)
    local wasGrantedBefore = achievements.isGranted(achievementId)
    if originalGrantFunction(achievementId) then
-      if not wasGrantedBefore and achievements.isGranted(achievementId) then
+      if not wasGrantedBefore and achievements.isGranted(achievementId) and usingLocalGameData() then
          achievements.toasts.toast(achievementId)
       end
    end
@@ -982,7 +999,7 @@ local function advanceWithToast(achievementId, advanceFunc, advanceAmount)
 	    shouldToast = true
 	 end
       end
-      if shouldToast then
+      if shouldToast and usingLocalGameData() then
          achievements.toasts.toast(achievementId)
       end
    end

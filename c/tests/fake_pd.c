@@ -21,6 +21,7 @@ static void* fk_realloc(void* p, size_t n)
 		int i = alloc_find(p);
 		if (i < 0) { fprintf(stderr, "fake_pd: free of unknown pointer %p\n", p); abort(); }
 		alloc_bytes -= allocs[i].n; allocs[i].p = NULL; alloc_live--;
+		memset(p, 0xDD, allocs[i].n);   /* poison: reads after free see garbage */
 		free(p);
 		return NULL;
 	}

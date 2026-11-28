@@ -78,6 +78,7 @@ typedef struct {
 	pda_ui_fonts_t fonts;
 
 	int card_h, card_spacing_anim;
+	const pda_game_data_t* loaded;   /* game() the per-achievement arrays were sized for */
 	int count;
 	card_t* cards;         /* per slot */
 	int* order;            /* slot -> achievement index */
@@ -232,7 +233,7 @@ static void apply_config(const pda_viewer_config_t* c)
 	if (c->sort_order != PDA_SORT_DEFAULT) v.sort = c->sort_order;
 	if (c->summary_mode != PDA_SUMMARY_COUNT) v.summary = c->summary_mode;
 	if (c->disable_background) v.no_background = true;
-	if (c->game_data) v.game = c->game_data;
+	if (!v.launched) v.game = c->game_data;   /* every config sets it (NULL = local game); an open viewer keeps its data */
 	if (c->update_fn) v.update_fn = c->update_fn;
 	if (c->return_fn) v.return_fn = c->return_fn;
 	if (c->userdata) v.ud = c->userdata;
@@ -252,12 +253,14 @@ static void free_arrays(void)
 	pda__free(v.pd, v.order); v.order = NULL;
 	pda__free(v.pd, v.cache); v.cache = NULL;
 	v.count = 0;
+	v.loaded = NULL;
 }
 
 static bool alloc_arrays(void)
 {
 	free_arrays();
 	const pda_game_data_t* g = game();
+	v.loaded = g;
 	v.count = g ? g->count : 0;
 	if (v.count == 0) return true;
 	v.cards = pda__alloc(v.pd, (size_t)v.count * sizeof(card_t));
@@ -282,12 +285,11 @@ bool pda_viewer_init(const pda_viewer_config_t* c)
 		v.about_anim = -1;
 		v.initialized = true;
 	}
-	const pda_game_data_t* before = v.game;
 	apply_config(c);
 	set_constants();
 	if (!game()) { pda__log(pd, false, "ERROR: achievements.viewer.initialize() invalid gameData"); return false; }
 	if (!pda_ui_load_fonts(pd, v.asset_path, &v.fonts)) { pda__log(pd, false, "ERROR: achievements.viewer: fonts not found under '%s'", v.asset_path); return false; }
-	if (!v.cards || before != v.game || v.count != game()->count) { if (!alloc_arrays()) return false; }
+	if (!v.cards || v.loaded != game() || v.count != game()->count) { if (!alloc_arrays()) return false; }
 	return true;
 }
 
@@ -582,6 +584,7 @@ static void finish_exit(void)
 	clear_caches();
 	v.launched = false;
 	v.phase = 0;
+	if (v.game) { v.game = NULL; free_arrays(); }   /* forget foreign data: return_fn may free it */
 	if (v.return_fn) v.return_fn(v.ud);
 }
 
@@ -703,9 +706,8 @@ static void main_update(void)
 /* ---------- public ---------- */
 bool pda_viewer_launch(const pda_viewer_config_t* c)
 {
-	if (!v.initialized) { if (!pda_viewer_init(c)) return false; }
-	else if (c) { if (!pda_viewer_init(c)) return false; }
-	if (v.launched) { pda__log(v.pd, false, "ERROR: achievement_viewer: can't run launch() more than once at a time"); return false; }
+	if (v.initialized && v.launched) { pda__log(v.pd, false, "ERROR: achievement_viewer: can't run launch() more than once at a time"); return false; }
+	if (!pda_viewer_init(c)) return false;   /* NULL keeps the config; re-sizes the arrays if the data changed */
 	const struct playdate_graphics* g = v.pd->graphics;
 	reinit();
 	free_bitmap(&v.backdrop);

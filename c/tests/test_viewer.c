@@ -181,12 +181,18 @@ TEST(exit_restores_display_and_calls_return)
 	ASSERT_EQ_INT(returned, 2);
 }
 
+static pda_game_data_t* other_game(void)   /* 2 achievements: o granted, q secret */
+{
+	fake_fs_put_str("/Shared/Achievements/com.other/Achievements.json",
+		"{\"specVersion\":\"1.0.0\",\"gameID\":\"com.other\",\"achievements\":[{\"id\":\"o\",\"name\":\"O\",\"description\":\"DO\",\"grantedAt\":5},{\"id\":\"q\",\"name\":\"Q\",\"description\":\"DQ\",\"isSecret\":true}]}");
+	return pda_crossgame_get_data("com.other");
+}
+static void close_viewer(void) { pda_viewer_force_exit(); frames(30); }
+
 TEST(foreign_game_data_and_no_background)
 {
 	setup();
-	fake_fs_put_str("/Shared/Achievements/com.other/Achievements.json",
-		"{\"specVersion\":\"1.0.0\",\"gameID\":\"com.other\",\"achievements\":[{\"id\":\"o\",\"name\":\"O\",\"description\":\"DO\",\"grantedAt\":5},{\"id\":\"q\",\"name\":\"Q\",\"description\":\"DQ\",\"isSecret\":true}]}");
-	pda_game_data_t* other = pda_crossgame_get_data("com.other");
+	pda_game_data_t* other = other_game();
 	pda_viewer_config_t c = { .game_data = other, .disable_background = true, .disable_about_screen = true, .summary_mode = PDA_SUMMARY_SCORE };
 	ASSERT_TRUE(pda_viewer_launch(&c));
 	pda__viewer_debug_t d = dbg();
@@ -197,6 +203,75 @@ TEST(foreign_game_data_and_no_background)
 	ASSERT_EQ_INT(dbg().about_anim, -1);                    /* about screen disabled */
 	pda__viewer_reset();
 	pda_crossgame_free_data(other);
+}
+
+static pda_game_data_t* shown;
+static void free_shown(void* ud) { (void)ud; ASSERT_FALSE(pda_viewer_has_launched()); pda_crossgame_free_data(shown); shown = NULL; }
+TEST(config_without_game_data_shows_local_game_after_foreign_was_freed)
+{
+	setup();
+	shown = other_game();
+	pda_viewer_config_t c = { .game_data = shown, .return_fn = free_shown };
+	ASSERT_TRUE(pda_viewer_launch(&c));
+	ASSERT_EQ_INT(dbg().count, 2);
+	close_viewer();
+	ASSERT_NULL(shown);                                     /* return_fn freed it */
+	pda_viewer_config_t local = { .num_description_lines = 1 };
+	ASSERT_TRUE(pda_viewer_launch(&local));
+	pda__viewer_debug_t d = dbg();
+	ASSERT_EQ_INT(d.count, 7); ASSERT_EQ_INT(d.num_completed, 3);
+	ASSERT_TRUE(order_is(d.order, "abcdegf"));
+	frames(25);
+}
+
+TEST(viewer_forgets_foreign_game_data_when_it_closes)
+{
+	setup();
+	shown = other_game();
+	pda_viewer_config_t c = { .game_data = shown, .return_fn = free_shown };
+	ASSERT_TRUE(pda_viewer_launch(&c));
+	close_viewer();
+	ASSERT_TRUE(pda_viewer_launch(NULL));                   /* keeps the config, not the freed data */
+	ASSERT_EQ_INT(dbg().count, 7);
+	frames(25);
+}
+
+TEST(init_null_keeps_game_data_and_config_without_it_switches_to_local)
+{
+	setup();
+	pda_game_data_t* other = other_game();
+	pda_viewer_config_t c = { .game_data = other };
+	ASSERT_TRUE(pda_viewer_init(&c));
+	ASSERT_TRUE(pda_viewer_init(NULL));
+	ASSERT_TRUE(pda_viewer_launch(NULL));
+	ASSERT_EQ_INT(dbg().count, 2);
+	close_viewer();
+	ASSERT_TRUE(pda_viewer_init(&c));
+	pda_viewer_config_t c2 = { .sort_order = PDA_SORT_NAME };
+	ASSERT_TRUE(pda_viewer_init(&c2));                      /* no game_data: the local game */
+	pda_crossgame_free_data(other);
+	ASSERT_TRUE(pda_viewer_launch(NULL));
+	ASSERT_EQ_INT(dbg().count, 7);
+	ASSERT_TRUE(order_is(dbg().order, "bdcaegf"));
+}
+
+TEST(open_viewer_keeps_its_game_data)
+{
+	setup();
+	pda_game_data_t* other = other_game();
+	pda_viewer_config_t c = { .game_data = other };
+	ASSERT_TRUE(pda_viewer_launch(&c));
+	frames(21);
+	pda_viewer_config_t local = { .sound_volume = 0.5f };
+	ASSERT_FALSE(pda_viewer_launch(&local));                /* already open: config not applied */
+	ASSERT_TRUE(pda_viewer_init(&local));                   /* applies, but the open viewer keeps its data */
+	ASSERT_EQ_INT(dbg().count, 2);
+	frames(5);
+	ASSERT_EQ_INT(dbg().phase, 2);
+	close_viewer();
+	pda_crossgame_free_data(other);
+	ASSERT_TRUE(pda_viewer_launch(NULL));
+	ASSERT_EQ_INT(dbg().count, 7);
 }
 
 TEST(reset_frees_everything)
@@ -220,5 +295,9 @@ TEST_MAIN({
 	RUN(about_screen_opens_and_closes_then_b_exits);
 	RUN(exit_restores_display_and_calls_return);
 	RUN(foreign_game_data_and_no_background);
+	RUN(config_without_game_data_shows_local_game_after_foreign_was_freed);
+	RUN(viewer_forgets_foreign_game_data_when_it_closes);
+	RUN(init_null_keeps_game_data_and_config_without_it_switches_to_local);
+	RUN(open_viewer_keeps_its_game_data);
 	RUN(reset_frees_everything);
 })
