@@ -193,6 +193,70 @@ TEST(foreign_game_data_and_assume_granted)
 	(void)pd;
 }
 
+static pda_game_data_t* other_game(void)   /* 1 achievement: o */
+{
+	fake_fs_put_str("/Shared/Achievements/com.other/Achievements.json",
+		"{\"specVersion\":\"1.0.0\",\"gameID\":\"com.other\",\"achievements\":[{\"id\":\"o\",\"name\":\"O\",\"description\":\"DO\"}]}");
+	return pda_crossgame_get_data("com.other");
+}
+
+TEST(auto_toasts_with_local_game_data_given_explicitly)
+{
+	setup();
+	pda_toasts_config_t c = { .toast_on_grant = true, .game_data = pda_game_data() };
+	pda_toasts_init(&c);
+	fake_set_time(5);
+	pda_grant("a");
+	ASSERT_TRUE(pda_toasts_is_toasting());
+	ASSERT_EQ_INT(dbg().queue_len, 1);
+}
+
+TEST(auto_toasts_skipped_for_foreign_data_until_config_without_it)
+{
+	setup();
+	pda_game_data_t* other = other_game();
+	pda_toasts_config_t c = { .toast_on_grant = true, .game_data = other };
+	pda_toasts_init(&c);
+	fake_set_time(5);
+	pda_grant("a");
+	ASSERT_FALSE(pda_toasts_is_toasting());               /* local achievement, foreign data: no toast */
+	pda_toasts_init(NULL);                                 /* NULL keeps the foreign data */
+	ASSERT_TRUE(pda_toasts_toast("o"));
+	pda_toasts_abort(); frames(30);
+	pda_toasts_config_t local = { .mini_mode = true };
+	pda_toasts_init(&local);                               /* no game_data: back to the local game */
+	pda_crossgame_free_data(other);
+	ASSERT_FALSE(pda_toasts_toast("o"));
+	pda_grant("p");
+	ASSERT_EQ_INT(dbg().queue_len, 1);                     /* toast_on_grant kept by the merge */
+}
+
+TEST(switching_game_data_drops_pending_toasts)
+{
+	setup();
+	pda_game_data_t* other = other_game();
+	pda_toasts_config_t c = { .game_data = other };
+	pda_toasts_init(&c);
+	pda_toasts_toast("o"); pda_toasts_toast("o");
+	frames(1);
+	ASSERT_EQ_INT(dbg().queue_len, 1);
+	pda_toasts_config_t same = { .game_data = other, .invert = true };
+	pda_toasts_init(&same);                                /* same data: queue kept */
+	ASSERT_TRUE(pda_toasts_is_toasting()); ASSERT_EQ_INT(dbg().queue_len, 1);
+	pda_toasts_config_t local = { .invert = true };
+	int bitmaps = fake_bitmaps_live();
+	pda_toasts_init(&local);
+	ASSERT_FALSE(pda_toasts_is_toasting()); ASSERT_EQ_INT(dbg().queue_len, 0);
+	ASSERT_EQ_INT(fake_bitmaps_live(), bitmaps - 1);       /* card freed */
+	pda_crossgame_free_data(other);                        /* safe right after the switch */
+	int draws = fake_gfx_calls("drawBitmap");
+	frames(10);
+	ASSERT_EQ_INT(fake_gfx_calls("drawBitmap"), draws);
+	ASSERT_TRUE(pda_toasts_toast("a"));
+	frames(1);
+	ASSERT_EQ_INT(dbg().phase, 1);
+}
+
 TEST(volume_and_reinit_merge)
 {
 	setup();
@@ -223,5 +287,8 @@ TEST_MAIN({
 	RUN(auto_toast_on_grant_only_on_transition);
 	RUN(auto_toast_on_advance_with_fraction_and_chaining);
 	RUN(foreign_game_data_and_assume_granted);
+	RUN(auto_toasts_with_local_game_data_given_explicitly);
+	RUN(auto_toasts_skipped_for_foreign_data_until_config_without_it);
+	RUN(switching_game_data_drops_pending_toasts);
 	RUN(volume_and_reinit_merge);
 })

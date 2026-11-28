@@ -111,13 +111,13 @@ typedef struct {
 	bool  mini_mode;
 	bool  invert;
 	float sound_volume;               /* 0 -> 1.0; -1 -> silent */
-	const pda_game_data_t* game_data; /* NULL -> the local game */
+	const pda_game_data_t* game_data; /* NULL -> the local game; keep it valid until another config replaces it */
 	pda_color_t shadow_color;         /* PDA_COLOR_BLACK default */
 	bool  assume_granted;
 	bool  no_unlock_animation;
 } pda_toasts_config_t;
 
-void pda_toasts_init(const pda_toasts_config_t* config);   /* NULL = defaults; calling again merges non-zero fields */
+void pda_toasts_init(const pda_toasts_config_t* config);   /* NULL = defaults; calling again merges non-zero fields, game_data is always set */
 bool pda_toasts_toast(const char* id);                     /* queues a toast; false if id unknown */
 bool pda_toasts_is_toasting(void);
 void pda_toasts_abort(void);                               /* drops the queue and slides the current toast out */
@@ -138,13 +138,13 @@ typedef struct {
 	pda_sort_t sort_order;
 	pda_summary_t summary_mode;
 	bool  disable_background;
-	const pda_game_data_t* game_data; /* NULL -> the local game */
+	const pda_game_data_t* game_data; /* NULL -> the local game; forgotten when the viewer closes */
 	void (*update_fn)(float fade, void* userdata);   /* called every frame before drawing; fade 0..1 */
 	void (*return_fn)(void* userdata);               /* called when the viewer has closed */
 	void* userdata;
 } pda_viewer_config_t;
 
-bool pda_viewer_init(const pda_viewer_config_t* config);    /* NULL = defaults; calling again merges non-zero fields */
+bool pda_viewer_init(const pda_viewer_config_t* config);    /* NULL = defaults; calling again merges non-zero fields, game_data is always set */
 bool pda_viewer_launch(const pda_viewer_config_t* config);  /* call after drawing your frame; NULL = current config */
 bool pda_viewer_update(void);                               /* call instead of your drawing while it returns true */
 void pda_viewer_force_exit(void);

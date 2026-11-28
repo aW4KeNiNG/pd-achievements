@@ -79,14 +79,30 @@ static void o_generate(void)
 	pd->system->logToConsole("generated 10 games");
 }
 
+static pda_game_data_t* toasts_foreign;   /* must stay valid while the toasts use it */
 static void toasts_setup(bool mini)
 {
 	pda__toasts_reset();
 	pda_toasts_config_t c = { .toast_on_grant = true, .toast_on_advance = true, .toast_on_advance_fraction = 0.5f, .num_description_lines = 1, .mini_mode = mini };
 	pda_toasts_init(&c);
+	if (toasts_foreign) { pda_crossgame_free_data(toasts_foreign); toasts_foreign = NULL; }
 }
 static void o_regular(void) { toasts_setup(false); }
 static void o_mini(void) { toasts_setup(true); }
+static void toasts_use(pda_game_data_t* data)
+{
+	pda_toasts_config_t c = { .game_data = data };
+	pda_toasts_init(&c);   /* switching data drops pending toasts, so the old data can be freed now */
+	if (toasts_foreign && toasts_foreign != data) pda_crossgame_free_data(toasts_foreign);
+	toasts_foreign = data;
+}
+static void o_toasts_test1(void)
+{
+	pda_game_data_t* d = pda_crossgame_get_data("com.example.achievementtest_generated_1");
+	if (!d) { pd->system->logToConsole("generate random data first"); return; }
+	toasts_use(d);
+}
+static void o_toasts_local(void) { toasts_use(NULL); }
 
 static pda_game_data_t* foreign;
 static void viewer_returned(void* ud) { (void)ud; pd->system->logToConsole("viewer closed"); if (foreign) { pda_crossgame_free_data(foreign); foreign = NULL; } }
@@ -107,6 +123,7 @@ typedef struct { const char* label; void (*fn)(void); } option_t;
 static const option_t OPTIONS[] = {
 	{ "GENERATE RANDOM DATA", o_generate }, { "LAUNCH VIEWER", o_viewer }, { "launch viewer test1", o_viewer_test1 },
 	{ "set to regular toasts", o_regular }, { "set to mini toasts", o_mini },
+	{ "toasts for test1", o_toasts_test1 }, { "toasts for local", o_toasts_local },
 	{ "grant/revoke 1", o_toggle1 }, { "grant/revoke 2", o_toggle2 },
 	{ "achievement 3 progress -1", o_3m }, { "achievement 3 progress +1", o_3p },
 	{ "achievement 4 progress -1", o_4m }, { "achievement 4 progress +1", o_4p },

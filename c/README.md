@@ -85,7 +85,7 @@ Pop-ups that mimic the Playdate OS when an achievement is granted or advanced. M
 
 | Function | Lua equivalent | Notes |
 |---|---|---|
-| `void pda_toasts_init(const pda_toasts_config_t*)` | `toasts.initialize` | Optional; `toast()` calls it with defaults. Calling again merges the non-zero fields. |
+| `void pda_toasts_init(const pda_toasts_config_t*)` | `toasts.initialize` | Optional; `toast()` calls it with defaults. Calling again merges the non-zero fields, except `game_data`, which every config sets. |
 | `bool pda_toasts_toast(const char* id)` | `toasts.toast` | Queues a toast (16 slots; the oldest is dropped when full). |
 | `bool pda_toasts_is_toasting(void)` | `toasts.isToasting` | |
 | `void pda_toasts_abort(void)` | `toasts.abortToasts` | Drops the queue and slides the current toast out. |
@@ -94,7 +94,9 @@ Pop-ups that mimic the Playdate OS when an achievement is granted or advanced. M
 
 Configuration mirrors `toasts.lua` except `renderMode` (manual only). Zero means the Lua default; where the Lua default is not zero the field is named so that zero keeps it: `num_description_lines` 0 → 2 (use -1 for none), `sound_volume` 0 → 1 (use -1 for silent), `no_unlock_animation` instead of `animateUnlocking`. Automatic toasts (`toast_on_grant`, `toast_on_advance`) chain on the core event callback and keep calling any callback the game had registered.
 
-Known deviations: `invert` inverts the whole card including icons; the pause lasts 3 s (the Lua constant of 4 s is cut short by its own early-out); text wrapping uses the SDK's `drawTextInRect`.
+`game_data` selects another game's data (from `pda_crossgame_get_data`); `NULL` means the local game. A `NULL` config keeps the current data, while any config sets it, so a config without `game_data` switches back to the local game. Switching to different data drops pending toasts at once, so the old data can be freed right after that `pda_toasts_init` call, and must stay valid until then. Automatic toasts only appear while the toasts use the local game's data.
+
+Known deviations: "different data" means a different pointer (Lua compares `gameID`); `invert` inverts the whole card including icons; the pause lasts 3 s (the Lua constant of 4 s is cut short by its own early-out); text wrapping uses the SDK's `drawTextInRect`.
 
 ## Viewer
 
@@ -120,7 +122,9 @@ static int update(void* ud) {
 
 The viewer sets the refresh rate to 50 and the display scale to 1 while open and restores both on exit (the scale is inferred from `pd->display->getWidth()`). D-pad up/down and the crank scroll, left/right change the sort order, A opens the about screen, B closes it or exits. `update_fn` receives the fade fraction every frame; `return_fn` runs when the viewer has closed.
 
-Known deviations: the crank acceleration is an approximation of the Lua `acceleratedChange`; `invert_cards` inverts icons too; there is no input-handler stack, so the game must ignore its own input while the viewer is open.
+`game_data` works as in the toasts: a `NULL` config keeps it, any config sets it, and `NULL` means the local game. Configs passed while the viewer is open don't change the data it shows. The viewer forgets the data when it closes, before `return_fn` runs, so `return_fn` can free it.
+
+Known deviations: after showing another game's data, `pda_viewer_launch(NULL)` shows the local game (Lua reuses the previous `gameData`); the crank acceleration is an approximation of the Lua `acceleratedChange`; `invert_cards` inverts icons too; there is no input-handler stack, so the game must ignore its own input while the viewer is open.
 
 ## Files written
 
@@ -134,6 +138,7 @@ Known deviations: the crank acceleration is an approximation of the Lua `acceler
 - `progress`, `progress_max` and `score_value` are integers.
 - Metadata comes from `pdxinfo`, which the C API does not expose directly; the library reads the file from the bundle.
 - UI integration is manual: the game calls the library's update function from its own update callback.
+- The toasts and the viewer don't copy the `game_data` they are given: it must stay valid while they use it (see [Toasts](#toasts) and [Viewer](#viewer) for when they let go of it).
 - The library never calls libc `printf`-family functions: on the device they pull newlib's stdio syscalls into the link. It formats through `pd->system->vaFormatString` instead.
 
 ## Building and testing

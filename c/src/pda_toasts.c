@@ -79,7 +79,7 @@ static void on_event(pda_event_t ev, const char* id, int previous, void* ud)
 {
 	(void)ud;
 	if (t.prev_fn) t.prev_fn(ev, id, previous, t.prev_ud);
-	if (!t.initialized || t.game) return;   /* automatic toasts only for the local game */
+	if (!t.initialized || game() != pda_game_data()) return;   /* automatic toasts only for the local game */
 	if (ev == PDA_EVENT_GRANT && t.on_grant) {
 		pda_toasts_toast(id);
 	} else if (ev == PDA_EVENT_ADVANCE && t.on_advance) {
@@ -110,6 +110,8 @@ static void hook(void)
 }
 
 /* ---------- init ---------- */
+static void finish_sequence(void);
+
 static void apply_config(const pda_toasts_config_t* c)
 {
 	if (!c) return;
@@ -122,7 +124,7 @@ static void apply_config(const pda_toasts_config_t* c)
 	if (c->mini_mode) t.mini = true;
 	if (c->invert) t.invert = true;
 	if (c->sound_volume != 0.0f) t.volume = c->sound_volume < 0.0f ? 0.0f : c->sound_volume;
-	if (c->game_data) t.game = c->game_data;
+	t.game = c->game_data;   /* every config sets it: NULL = the local game */
 	if (c->shadow_color != PDA_COLOR_BLACK) t.shadow = c->shadow_color;
 	if (c->assume_granted) t.assume_granted = true;
 	if (c->no_unlock_animation) t.animate = false;
@@ -142,7 +144,9 @@ void pda_toasts_init(const pda_toasts_config_t* c)
 		t.shadow = PDA_COLOR_BLACK;
 		t.initialized = true;
 	}
+	const pda_game_data_t* before = game();
 	apply_config(c);
+	if (game() != before) { t.q_len = 0; t.q_head = 0; finish_sequence(); }   /* queued ids point into the old data */
 	if (!game()) { pda__log(pd, false, "ERROR: achievements.toasts.initialize() invalid gameData"); return; }
 	pda_ui_load_fonts(pd, t.asset_path, &t.fonts);
 	if (pda_ui_display_scale(pd) > 1) { t.mini = true; t.shadow = PDA_COLOR_NONE; }
