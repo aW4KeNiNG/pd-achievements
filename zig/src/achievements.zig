@@ -110,14 +110,13 @@ pub const toasts = struct {
     pub const Config = config.ToastsConfig;
 
     /// Needs the core initialized. Configure once: a second call only
-    /// changes the fields whose C value is not zero.
+    /// changes the fields whose C value is not zero, except `game_data`,
+    /// which every call sets (null = the local game).
     ///
-    /// A null `game_data` is passed on as null, not as the local game as the
-    /// viewer does: the C library keeps the data of an earlier call, if any,
-    /// and it turns the automatic toasts (`toast_on_grant`,
-    /// `toast_on_advance`) off for any data given explicitly, the local
-    /// game's too. So keep data given here alive for as long as the toasts
-    /// are used.
+    /// Switching to other data drops the pending toasts, so the previous data
+    /// can be freed once this call returns. The automatic toasts
+    /// (`toast_on_grant`, `toast_on_advance`) only appear for the local
+    /// game's data.
     pub fn init(cfg: toasts.Config) void {
         const c = cfg.toC();
         ffi.pda_toasts_init(&c);
@@ -153,32 +152,22 @@ pub const viewer = struct {
     pub const Config = config.ViewerConfig;
 
     /// Needs the core initialized and the fonts in the asset path. Configure
-    /// once: a second call only changes the fields whose C value is not zero.
+    /// once: a second call only changes the fields whose C value is not zero,
+    /// except `game_data`, which every call sets (null = the local game).
     pub fn init(cfg: viewer.Config) bool {
-        const c = toC(cfg);
+        const c = cfg.toC();
         return ffi.pda_viewer_init(&c);
     }
 
     /// Call after drawing the frame. False if the viewer is already running
     /// or cannot initialize.
     ///
-    /// null shows the current configuration as it stands, including another
-    /// game's data from an earlier call, which may have been freed since. After
-    /// showing another game's data, launch again with your own configuration
-    /// (the one you normally use, with `game_data` left null) to show the
-    /// local game again.
+    /// null keeps the current configuration. The viewer forgets another
+    /// game's data when it closes, before `return_fn` runs, so `return_fn`
+    /// can free it.
     pub fn launch(cfg: ?viewer.Config) bool {
-        const c = toC(cfg orelse return ffi.pda_viewer_launch(null));
+        const c = (cfg orelse return ffi.pda_viewer_launch(null)).toC();
         return ffi.pda_viewer_launch(&c);
-    }
-
-    /// A null `game_data` means the local game, as `viewer.Config` says, so it
-    /// is sent as such. Sent as null, the C library would keep the data of an
-    /// earlier call instead, and that may be another game's, freed since.
-    fn toC(cfg: viewer.Config) ffi.pda_viewer_config_t {
-        var c = cfg.toC();
-        if (c.game_data == null) c.game_data = ffi.pda_game_data();
-        return c;
     }
 
     /// Call every frame instead of drawing the game while it returns true.

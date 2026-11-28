@@ -97,9 +97,9 @@ pub const ToastsConfig = struct {
     invert: bool = false,
     /// 0 = silent.
     sound_volume: f32 = 1.0,
-    /// null -> the local game, on the first `toasts.init`; a later call keeps
-    /// the earlier data. Any non-null pointer, the local game's too, turns the
-    /// automatic toasts off.
+    /// null -> the local game. Keep other data alive until a later
+    /// `toasts.init` replaces it; automatic toasts only appear for the local
+    /// game's data.
     game_data: ?*const GameData = null,
     shadow_color: Color = .black,
     assume_granted: bool = false,
@@ -138,7 +138,7 @@ pub const ViewerConfig = struct {
     sort_order: Sort = .default,
     summary_mode: Summary = .count,
     background: bool = true,
-    /// null -> the local game.
+    /// null -> the local game. Forgotten when the viewer closes.
     game_data: ?*const GameData = null,
     /// Called every frame before drawing; `fade` goes from 0 to 1.
     update_fn: ?*const fn (fade: f32, userdata: ?*anyopaque) callconv(.c) void = null,

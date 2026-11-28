@@ -346,8 +346,7 @@ fn closeViewer() !void {
 }
 
 /// What a game does to show another game's achievements: get its data, show
-/// it, and free it once the viewer has closed. The viewer is left holding a
-/// pointer to data that no longer exists, unless the next call replaces it.
+/// it, and free it once the viewer has closed, which has forgotten it by then.
 fn showForeignGame() !void {
     const foreign = crossgame.getData(OTHER_ID).?;
     try testing.expect(achievements.viewer.launch(.{ .game_data = foreign }));
@@ -384,17 +383,76 @@ test "viewer init with null game_data goes back to the local game after foreign 
     try tearDown();
 }
 
+/// Another game's data, freed by `freeShown` when the viewer has closed.
+var shown: ?*achievements.GameData = null;
+
+fn freeShown(userdata: ?*anyopaque) callconv(.c) void {
+    _ = userdata;
+    if (shown) |data| data.deinit();
+    shown = null;
+}
+
+test "viewer forgets foreign data on close, so return_fn can free it" {
+    const pd = setUp();
+    putAssets();
+    try achievements.init(pd, CONFIG);
+    fake_fs_put_str("/Shared/Achievements/" ++ OTHER_ID ++ "/Achievements.json", OTHER_JSON);
+
+    shown = crossgame.getData(OTHER_ID).?;
+    try testing.expect(achievements.viewer.launch(.{ .game_data = shown, .return_fn = freeShown }));
+    try testing.expectEqual(2, viewerCount());
+    try closeViewer();
+    try testing.expect(shown == null);
+    // null keeps the configuration, but the foreign data is already gone.
+    try testing.expect(achievements.viewer.launch(null));
+    try testing.expectEqual(5, viewerCount());
+    try closeViewer();
+    try tearDown();
+}
+
 test "automatic toasts follow the local game" {
     const pd = setUp();
     putAssets();
     try achievements.init(pd, CONFIG);
 
-    // The C library turns the automatic toasts off when it is given a game's
-    // data explicitly, even the local game's, so toasts.init must leave
-    // game_data null.
     achievements.toasts.init(.{ .toast_on_grant = true });
     try testing.expect(!achievements.toasts.isToasting());
     try testing.expect(achievements.grant("test_achievement"));
+    try testing.expect(achievements.toasts.isToasting());
+    try tearDown();
+}
+
+test "automatic toasts also follow the local game's data given explicitly" {
+    const pd = setUp();
+    putAssets();
+    try achievements.init(pd, CONFIG);
+
+    achievements.toasts.init(.{ .toast_on_grant = true, .game_data = achievements.gameData() });
+    try testing.expect(achievements.grant("test_achievement"));
+    try testing.expect(achievements.toasts.isToasting());
+    try tearDown();
+}
+
+test "toasts.init without game_data drops foreign data and its toasts" {
+    const pd = setUp();
+    putAssets();
+    try achievements.init(pd, CONFIG);
+    fake_fs_put_str("/Shared/Achievements/" ++ OTHER_ID ++ "/Achievements.json", OTHER_JSON);
+
+    const foreign = crossgame.getData(OTHER_ID).?;
+    achievements.toasts.init(.{ .toast_on_grant = true, .game_data = foreign });
+    // No automatic toasts for another game's data.
+    try testing.expect(achievements.grant("test_achievement"));
+    try testing.expect(!achievements.toasts.isToasting());
+    try testing.expect(achievements.toasts.toast("x"));
+    try testing.expect(achievements.toasts.isToasting());
+
+    // Back to the local game: the pending toast goes, so the data can too.
+    achievements.toasts.init(.{});
+    try testing.expect(!achievements.toasts.isToasting());
+    foreign.deinit();
+    try testing.expect(!achievements.toasts.toast("x"));
+    try testing.expect(achievements.grant("test_achievement_2"));
     try testing.expect(achievements.toasts.isToasting());
     try tearDown();
 }
