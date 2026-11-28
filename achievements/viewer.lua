@@ -128,7 +128,9 @@ local defaultConfig = {
    -- Which achievement data to use. Normally you will set this to nil to have
    -- it retrieve the current game's data directly from the achievements
    -- library, but if you want to display a different game's data, you can get
-   -- the gameData using the crossgame module and pass it in here.
+   -- the gameData using the crossgame module and pass it in here. A config
+   -- without gameData always shows the current game; calling launch() or
+   -- initialize() with no config at all reuses the previous gameData.
    gameData = nil,
 
    -- This will be called every frame when the viewer is blocking the screen,
@@ -1298,7 +1300,8 @@ end
 
 function av.launch(config)
    config = av.setupDefaults(config)
-   if not m then
+   -- Reload if the data to show isn't the data loaded by an earlier initialize().
+   if not m or (not m.launched and (config.gameData or achievements.gameData) ~= m.gameData) then
       if not av.initialize(config) then
          return false
       end

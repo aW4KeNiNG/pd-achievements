@@ -102,7 +102,7 @@ local options = {
         CHANGE_SCENE("GENERATE_DATA")
     end},
     {"LAUNCH VIEWER", function()
-	achievements.viewer.launch{gameData = achievements.gameData}
+	achievements.viewer.launch{}
     end},
     {"launch viewer test1" , function()
         local gamedata = achievements.crossgame.getData("com.example.achievementtest_generated_1")
@@ -113,6 +113,13 @@ local options = {
     end},
     {"set to mini toasts", function()
 	achievements.toasts.initialize({ miniMode = true })
+    end},
+    {"toasts for test1", function()
+        local gamedata = achievements.crossgame.getData("com.example.achievementtest_generated_1")
+        achievements.toasts.initialize{gameData = gamedata}
+    end},
+    {"toasts for local", function()
+        achievements.toasts.initialize{}
     end},
     {"grant/revoke 1", function() 
         if achievements.isGranted("test_achievement") then
