@@ -27,7 +27,18 @@ static PlaydateAPI* setup(void)
 	fake_set_refresh_rate(30.0f);
 	return pd;
 }
-static void frames(int n) { for (int i = 0; i < n; i++) pda_toasts_update(); }
+static void frames(int n)   /* one frame = 1/refresh of fake time, then an update */
+{
+	for (int i = 0; i < n; i++) { fake_advance_ms(1000.0 / fake_get_refresh_rate()); pda_toasts_update(); }
+}
+static void frames_at(float fps, int n) { fake_set_refresh_rate(fps); frames(n); }
+static double run_to_end(float fps)   /* fake ms until the sequence ends */
+{
+	fake_set_refresh_rate(fps);
+	int n = 0;
+	while (pda_toasts_is_toasting() && n < 100000) { frames(1); n++; }
+	return n * (1000.0 / fps);
+}
 static pda__toasts_debug_t dbg(void) { pda__toasts_debug_t d; pda__toasts_debug(&d); return d; }
 
 TEST(toast_queues_and_runs_through_phases)
@@ -276,6 +287,70 @@ TEST(volume_and_reinit_merge)
 	ASSERT_EQ_INT(fake_sound_play_count(), before);        /* silent */
 }
 
+TEST(first_frame_steps_one_refresh_interval)
+{
+	setup();
+	fake_set_ms(123456);                                   /* no previous update: the clock is unknown */
+	fake_set_refresh_rate(50.0f);
+	pda_toasts_toast("a");
+	pda_toasts_update();
+	ASSERT_NEAR(dbg().anim, 0.02, 1e-6);
+	pda__toasts_reset();
+	fake_set_refresh_rate(0.0f);                           /* 0 falls back to 30 */
+	pda_toasts_toast("a");
+	pda_toasts_update();
+	ASSERT_NEAR(dbg().anim, 1.0 / 30.0, 1e-6);
+}
+
+TEST(rate_change_mid_toast_keeps_total_duration)
+{
+	setup();
+	fake_set_time(9); pda_grant("a");
+	pda_toasts_toast("a");
+	double steady = run_to_end(50.0f);
+	pda_toasts_toast("a");
+	frames_at(50.0f, 1);                                   /* starts at 50 fps (first frame steps 1/50) */
+	frames_at(50.0f, 9);
+	ASSERT_EQ_INT(dbg().phase, 1);
+	double changed = 10 * 20.0 + run_to_end(8.0f);         /* ...and continues at 8 fps */
+	ASSERT_TRUE(changed > steady - 260.0 && changed < steady + 260.0);   /* 8 fps frames quantize the pause early-out and the end */
+	pda_toasts_toast("a");
+	frames_at(8.0f, 1);
+	frames_at(8.0f, 10);                                   /* starts slow, then speeds up */
+	changed = 11 * 125.0 + run_to_end(50.0f);
+	ASSERT_TRUE(changed > steady - 260.0 && changed < steady + 260.0);
+}
+
+TEST(long_stall_steps_at_most_a_quarter_second)
+{
+	setup();
+	fake_set_time(9); pda_grant("a");
+	pda_toasts_toast("a");
+	frames(3);                                             /* 0.1 s: sliding in */
+	ASSERT_EQ_INT(dbg().phase, 1);
+	float before = dbg().anim;
+	fake_advance_ms(10000.0);                              /* system menu, viewer, loading... */
+	pda_toasts_update();
+	ASSERT_NEAR(dbg().anim - before, 0.25, 1e-3);
+	ASSERT_EQ_INT(dbg().phase, 2);
+	ASSERT_TRUE(pda_toasts_is_toasting());
+	frames(3); before = dbg().anim;                        /* the next frames step normally again */
+	frames(1);
+	ASSERT_NEAR(dbg().anim - before, 1.0 / 30.0, 1e-3);
+	fake_advance_ms(60000.0); pda_toasts_update();         /* a stall in the pause doesn't jump to the end */
+	ASSERT_EQ_INT(dbg().phase, 2);
+}
+
+TEST(pause_shortcut_uses_the_frame_step)
+{
+	setup();
+	pda_toasts_toast("a");
+	frames_at(50.0f, 1);
+	while (dbg().phase != 3 && pda_toasts_is_toasting()) frames_at(8.0f, 1);
+	ASSERT_EQ_INT(dbg().phase, 3);
+	ASSERT_TRUE(dbg().anim - 4.25f < 0.01f);               /* shortcut lands just before the end of the pause, so the slide out starts at its first step */
+}
+
 TEST_MAIN({
 	RUN(toast_queues_and_runs_through_phases);
 	RUN(progress_toast_uses_progress_sound_and_no_animation);
@@ -291,4 +366,8 @@ TEST_MAIN({
 	RUN(auto_toasts_skipped_for_foreign_data_until_config_without_it);
 	RUN(switching_game_data_drops_pending_toasts);
 	RUN(volume_and_reinit_merge);
+	RUN(first_frame_steps_one_refresh_interval);
+	RUN(rate_change_mid_toast_keeps_total_duration);
+	RUN(long_stall_steps_at_most_a_quarter_second);
+	RUN(pause_shortcut_uses_the_frame_step);
 })

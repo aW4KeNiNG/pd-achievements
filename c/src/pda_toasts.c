@@ -28,6 +28,7 @@
 #define ANIM_CB_DELAY 0.0f
 #define ANIM_ICON 0.5f
 #define ANIM_ICON_DELAY 0.6f
+#define MAX_STEP 0.25f   /* seconds: a stall (system menu, viewer, loading) doesn't skip the animation */
 #define QUEUE_MAX 16
 #define DEFAULT_ASSETS "achievements/assets"
 
@@ -50,7 +51,8 @@ typedef struct {
 	int q_head, q_len;
 	bool toasting, has_current;
 	queued_t cur;
-	float anim, refresh;
+	float anim;
+	bool has_last_ms; unsigned int last_ms;   /* clock of the previous update in this sequence */
 	LCDBitmap* card;
 	int toast_w, toast_h, shadow_size;
 	int start_x, start_y, finish_x, finish_y;
@@ -183,8 +185,7 @@ bool pda_toasts_toast(const char* id)
 	if (!t.toasting) {
 		t.toasting = true;
 		t.has_current = false;
-		t.refresh = t.pd->display->getRefreshRate();
-		if (t.refresh <= 0.0f) t.refresh = 30.0f;
+		t.has_last_ms = false;   /* the first update steps 1/refresh */
 	}
 	return true;
 }
@@ -278,10 +279,28 @@ static void finish_sequence(void)
 	t.dbg.phase = 0;
 }
 
+/* Seconds since the previous update, so a refresh-rate change mid-toast doesn't
+   stretch or shrink it (Lua reads the rate once per sequence). */
+static float frame_step(void)
+{
+	unsigned int now = t.pd->system->getCurrentTimeMilliseconds();
+	float step;
+	if (!t.has_last_ms) {
+		float rate = t.pd->display->getRefreshRate();
+		step = 1.0f / (rate > 0.0f ? rate : 30.0f);
+	} else {
+		step = (float)(now - t.last_ms) / 1000.0f;   /* unsigned: wrap-safe */
+		if (step > MAX_STEP) step = MAX_STEP;
+	}
+	t.last_ms = now; t.has_last_ms = true;
+	return step;
+}
+
 /* ---------- update (Lua updateToast, manual mode) ---------- */
 void pda_toasts_update(void)
 {
 	if (!t.initialized || !t.toasting) return;
+	float step = frame_step();
 	if (!t.has_current) {
 		if (t.q_len == 0) { finish_sequence(); return; }
 		t.cur = t.queue[t.q_head];
@@ -297,7 +316,7 @@ void pda_toasts_update(void)
 		t.dbg.w = t.toast_w; t.dbg.h = t.toast_h; t.dbg.mini = t.cur.mini;
 	}
 	bool first = t.anim == 0.0f;
-	t.anim += 1.0f / t.refresh;
+	t.anim += step;
 
 	bool anim = t.cur.anim && t.cb_frames > 0 && t.mask_frames > 0;
 	int cb = 0, mask = 0;   /* 0 = static state for the achievement */
@@ -318,7 +337,7 @@ void pda_toasts_update(void)
 			mask = ceil_frames(t.mask_frames, mr);
 		}
 		if (t.anim - ANIM_IN >= ANIM_PAUSE_NOANIM)   /* Lua early-outs the pause unconditionally */
-			t.anim = ANIM_IN + ANIM_PAUSE - 1.0f / t.refresh + 0.001f;
+			t.anim = ANIM_IN + ANIM_PAUSE - step + 0.001f;
 	} else if (t.anim - ANIM_IN - ANIM_PAUSE <= ANIM_OUT) {
 		t.dbg.phase = 3;
 		float r = pda_ui_in_cubic((t.anim - ANIM_IN - ANIM_PAUSE) / ANIM_OUT, 0, 1, 1);
