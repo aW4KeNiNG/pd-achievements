@@ -22,6 +22,8 @@ int         fake_fs_export(const char* fake_path, const char* host_path);       
 
 /* System */
 void        fake_set_time(unsigned int secs);
+void        fake_set_ms(unsigned int ms);                 /* getCurrentTimeMilliseconds, starts at 0 */
+void        fake_advance_ms(double ms);
 int         fake_alloc_live(void);
 size_t      fake_alloc_bytes(void);
 const char* fake_log(void);

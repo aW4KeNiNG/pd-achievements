@@ -96,7 +96,7 @@ Configuration mirrors `toasts.lua` except `renderMode` (manual only). Zero means
 
 `game_data` selects another game's data (from `pda_crossgame_get_data`); `NULL` means the local game. A `NULL` config keeps the current data, while any config sets it, so a config without `game_data` switches back to the local game. Switching to different data drops pending toasts at once, so the old data can be freed right after that `pda_toasts_init` call, and must stay valid until then. Automatic toasts only appear while the toasts use the local game's data.
 
-Known deviations: "different data" means a different pointer (Lua compares `gameID`); `invert` inverts the whole card including icons; the pause lasts 3 s (the Lua constant of 4 s is cut short by its own early-out); text wrapping uses the SDK's `drawTextInRect`.
+Known deviations: "different data" means a different pointer (Lua compares `gameID`); `invert` inverts the whole card including icons; the pause lasts 3 s (the Lua constant of 4 s is cut short by its own early-out); the animation advances by the real time between `pda_toasts_update` calls (`getCurrentTimeMilliseconds`, at most 0.25 s per call, 1/refresh rate on the first frame), so a refresh-rate change mid-toast doesn't change its duration (Lua reads the refresh rate once per sequence and counts frames); text wrapping uses the SDK's `drawTextInRect`.
 
 ## Viewer
 

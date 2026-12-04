@@ -84,6 +84,10 @@ static int fk_format(char** out, const char* fmt, ...)
 static unsigned int now_secs;
 void fake_set_time(unsigned int s) { now_secs = s; }
 static unsigned int fk_epoch(unsigned int* ms) { if (ms) *ms = 0; return now_secs; }
+static double now_ms;   /* getCurrentTimeMilliseconds; fractional so frame steps don't drift */
+void fake_set_ms(unsigned int ms) { now_ms = ms; }
+void fake_advance_ms(double ms) { now_ms += ms; }
+static unsigned int fk_current_ms(void) { return (unsigned int)now_ms; }
 static void fk_epoch_to_dt(uint32_t epoch, struct PDDateTime* dt)
 {
 	time_t t = (time_t)946684800u + (time_t)epoch;   /* 2000-01-01T00:00:00Z */
@@ -110,6 +114,7 @@ static float fk_crank_angle(void) { return 0.0f; }
 static int fk_crank_docked(void) { return 0; }
 
 static const struct playdate_sys fake_sys = {
+	.getCurrentTimeMilliseconds = fk_current_ms,
 	.getButtonState = fk_buttons,
 	.getCrankChange = fk_crank,
 	.getCrankAngle = fk_crank_angle,
@@ -537,7 +542,7 @@ void fake_pd_reset(void)
 	players_live = 0; play_count = 0; last_play_path[0] = 0;
 	btn_current = 0; btn_pushed = 0; crank_change = 0.0f;
 	fake_log_clear();
-	now_secs = 0; scale = 1; refresh = 30.0f; last_err = "";
+	now_secs = 0; now_ms = 0; scale = 1; refresh = 30.0f; last_err = "";
 }
 
 PlaydateAPI* fake_pd_get(void) { return &api; }
