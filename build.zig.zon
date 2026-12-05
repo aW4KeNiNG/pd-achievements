@@ -5,7 +5,8 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .playdate = .{
-            .path = "../la-abadia-del-crimen-playdate/external/playdate.zig",
+            .url = "git+https://gitlab.com/DevelAgora/playdate.zig.git#bfd7c2215e90a318f90790feccd55cd0defcb2ce",
+            .hash = "playdate-0.1.0-qhay5XGVBgA_B6eSxFWL6LGFIdAWk3DfaTG9YxiTdWtt",
             .lazy = true,
         },
         .translate_c = .{
