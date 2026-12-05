@@ -386,6 +386,7 @@ typedef struct { char path[256]; int count, width, height; fake_bitmap cell; } f
 static int bitmaps_live;
 static int ctx_depth;
 static int last_draw_x, last_draw_y;
+static int last_rrect_x, last_rrect_w;
 static struct { const char* name; int count; } gfx_counts[] = {
 	{ "drawBitmap", 0 }, { "fillRoundRect", 0 }, { "drawRoundRect", 0 }, { "drawTextInRect", 0 }, { "fillRect", 0 },
 	{ "setStencilImage", 0 }, { "setDrawMode", 0 }, { "pushContext", 0 }, { "popContext", 0 }, { "drawText", 0 },
@@ -393,6 +394,7 @@ static struct { const char* name; int count; } gfx_counts[] = {
 static void count(const char* n) { for (int i = 0; gfx_counts[i].name; i++) if (strcmp(gfx_counts[i].name, n) == 0) { gfx_counts[i].count++; return; } }
 int fake_gfx_calls(const char* n) { for (int i = 0; gfx_counts[i].name; i++) if (strcmp(gfx_counts[i].name, n) == 0) return gfx_counts[i].count; return -1; }
 void fake_gfx_last_draw_xy(int* x, int* y) { if (x) *x = last_draw_x; if (y) *y = last_draw_y; }
+void fake_gfx_last_rrect(int* x, int* w) { if (x) *x = last_rrect_x; if (w) *w = last_rrect_w; }
 
 static fake_bitmap* bm_new(int w, int h, const char* path)
 {
@@ -468,7 +470,7 @@ static void fk_draw_scaled(LCDBitmap* b, int x, int y, float xs, float ys) { (vo
 static void fk_fill_rect(int x, int y, int w, int h, LCDColor c) { (void)x; (void)y; (void)w; (void)h; (void)c; count("fillRect"); }
 static void fk_draw_rect(int x, int y, int w, int h, LCDColor c) { (void)x; (void)y; (void)w; (void)h; (void)c; }
 static void fk_fill_rrect(int x, int y, int w, int h, int r, LCDColor c) { (void)x; (void)y; (void)w; (void)h; (void)r; (void)c; count("fillRoundRect"); }
-static void fk_draw_rrect(int x, int y, int w, int h, int r, int lw, LCDColor c) { (void)x; (void)y; (void)w; (void)h; (void)r; (void)lw; (void)c; count("drawRoundRect"); }
+static void fk_draw_rrect(int x, int y, int w, int h, int r, int lw, LCDColor c) { last_rrect_x = x; last_rrect_w = w; (void)y; (void)h; (void)r; (void)lw; (void)c; count("drawRoundRect"); }
 static void fk_fill_poly(int n, int* coords, LCDColor c, LCDPolygonFillRule r) { (void)n; (void)coords; (void)c; (void)r; count("fillPolygon"); }
 static void fk_clear(LCDColor c) { (void)c; }
 static void fk_clear_bitmap(LCDBitmap* b, LCDColor c) { (void)b; (void)c; }
@@ -537,7 +539,7 @@ void fake_pd_reset(void)
 	for (int i = 0; i < MAX_FILES; i++) if (files[i].used) fs_free_entry(&files[i]);
 	for (int i = 0; i < MAX_ALLOCS; i++) if (allocs[i].p) { free(allocs[i].p); allocs[i].p = NULL; }
 	alloc_live = 0; alloc_bytes = 0; error_calls = 0; bitmaps_live = 0;
-	ctx_depth = 0; last_draw_x = last_draw_y = 0; cur_tracking = 0;
+	ctx_depth = 0; last_draw_x = last_draw_y = 0; last_rrect_x = last_rrect_w = 0; cur_tracking = 0;
 	for (int i = 0; gfx_counts[i].name; i++) gfx_counts[i].count = 0;
 	players_live = 0; play_count = 0; last_play_path[0] = 0;
 	btn_current = 0; btn_pushed = 0; crank_change = 0.0f;

@@ -164,6 +164,23 @@ TEST(card_draws_all_parts_without_leaking)
 	ASSERT_EQ_INT(fake_alloc_live(), live);
 }
 
+TEST(viewer_card_progress_bar_leaves_room_for_status_on_the_right)
+{
+	PlaydateAPI* pd = fake_pd_create();
+	put_ui_assets();
+	pda_ui_fonts_t f; ASSERT_TRUE(pda_ui_load_fonts(pd, "achievements/assets", &f));
+	pda_achievement_t a = { .def = { .id = "a", .name = "Name", .description = "Desc", .progress_max = 10 }, .progress = 4 };
+	pda_game_data_t g = { .game_id = "com.me", .achievements = &a, .count = 1 };
+	pda_card_t c = { .ach = &a, .game = &g, .fonts = &f, .asset_path = "achievements/assets", .width = 300, .height = 90,
+		.granted = false, .progress = 4, .show_date = true };
+	pda_ui_draw_card(pd, &c);
+	int bar_x, bar_w; fake_gfx_last_rrect(&bar_x, &bar_w);
+	int status_w = pd->graphics->getTextWidth(f.status, "Locked", 6, kASCIIEncoding, 1);
+	int text_w = pd->graphics->getTextWidth(f.status, "4/10", 4, kASCIIEncoding, 1);
+	ASSERT_EQ_INT(bar_x, 8 + 15 + 10);                            /* margin + checkbox + status spacing, as in viewer.lua */
+	ASSERT_EQ_INT(bar_x + bar_w, 300 - 8 - status_w - 10 - text_w - 4);   /* ends LAYOUT_SPACING before the "4/10" text */
+}
+
 TEST_MAIN({
 	RUN(easing_endpoints_and_midpoints);
 	RUN(dither_leaves_unpainted_pixels_transparent);
@@ -174,4 +191,5 @@ TEST_MAIN({
 	RUN(icon_resolution_local_foreign_and_defaults);
 	RUN(play_respects_volume);
 	RUN(card_draws_all_parts_without_leaking);
+	RUN(viewer_card_progress_bar_leaves_room_for_status_on_the_right);
 })

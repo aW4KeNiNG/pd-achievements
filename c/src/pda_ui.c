@@ -392,15 +392,17 @@ void pda_ui_draw_card(PlaydateAPI* pd, const pda_card_t* c)
 			text = pda__format(pd, "%d%%", pct);
 			frac = (float)pct / 100.0f;
 		} else {
-			text = pda__format(pd, c->mini ? "%d/%d" : "%d / %d", prog, max);
+			text = pda__format(pd, (c->mini || c->show_date) ? "%d/%d" : "%d / %d", prog, max);
 			frac = (float)prog / (float)max;
 		}
 		if (text) {
 			int tw = pda_ui_text_width(pd, sf, text, STATUS_TRACKING);
 			int spacing = c->mini ? MINI_SPACING : LAYOUT_STATUS_SPACING;
 			int pmargin = c->mini ? MINI_MARGIN : LAYOUT_MARGIN;
-			int xdiff = c->mini ? 0 : status_w + 5;
-			int xdiff_text = c->mini ? -status_w : 5;
+			/* The toast puts its status text left of the bar; the viewer and the mini toast put it right of the progress text. */
+			bool status_right = c->mini || c->show_date;
+			int xdiff = status_right ? 0 : status_w + 5;
+			int xdiff_text = status_right ? -status_w : 5;
 			pda_ui_draw_text(pd, sf, text, w - pmargin - spacing - tw + xdiff_text, h - pmargin - status_h + LAYOUT_STATUS_TWEAK_Y, tw + 2, status_h, kAlignTextLeft, 0, STATUS_TRACKING);
 			int bar_w = w - 2 * LAYOUT_MARGIN - LAYOUT_STATUS_SPACING - status_w - LAYOUT_STATUS_SPACING - tw - LAYOUT_SPACING - CHECKBOX_SIZE;
 			if (c->mini) bar_w += 2 * LAYOUT_STATUS_SPACING - 2 * MINI_MARGIN;
