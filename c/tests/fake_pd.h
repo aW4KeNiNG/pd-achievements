@@ -39,6 +39,7 @@ const char* fake_bitmap_path(LCDBitmap* b);
 int         fake_bitmaps_live(void);
 int         fake_gfx_calls(const char* name);
 void        fake_gfx_last_draw_xy(int* x, int* y);
+void        fake_gfx_last_rrect(int* x, int* w);   /* last drawRoundRect */
 int         fake_bitmap_width(LCDBitmap* b);
 int         fake_bitmap_height(LCDBitmap* b);
 
