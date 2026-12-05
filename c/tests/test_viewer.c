@@ -140,10 +140,12 @@ TEST(about_screen_opens_and_closes_then_b_exits)
 	pda_viewer_launch(NULL);
 	frames(21);
 	ASSERT_EQ_INT(dbg().about_anim, -1);
+	int errors = fake_error_count();
 	fake_set_buttons(0, kButtonA); frames(1);
 	ASSERT_TRUE(dbg().about_anim >= 0);
 	frames(15); ASSERT_EQ_INT(dbg().about_anim, 12);
 	ASSERT_TRUE(fake_gfx_calls("setStencilImage") >= 2);   /* faded drawing while opening */
+	ASSERT_EQ_INT(fake_error_count(), errors);               /* the fake rejects stencils the SDK crashes on */
 	fake_set_buttons(0, kButtonB); frames(1);
 	frames(15); ASSERT_EQ_INT(dbg().about_anim, -1);
 	ASSERT_EQ_INT(dbg().phase, 2);

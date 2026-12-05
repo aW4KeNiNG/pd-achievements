@@ -475,7 +475,12 @@ static void fk_fill_poly(int n, int* coords, LCDColor c, LCDPolygonFillRule r) {
 static void fk_clear(LCDColor c) { (void)c; }
 static void fk_clear_bitmap(LCDBitmap* b, LCDColor c) { (void)b; (void)c; }
 static LCDBitmapDrawMode fk_draw_mode(LCDBitmapDrawMode m) { (void)m; count("setDrawMode"); return kDrawModeCopy; }
-static void fk_stencil(LCDBitmap* b, int tile) { (void)b; (void)tile; count("setStencilImage"); }
+static void fk_stencil(LCDBitmap* b, int tile)
+{
+	/* The real SDK crashes on a tiled stencil whose width is not a multiple of 32. */
+	if (b && tile && ((fake_bitmap*)b)->width % 32 != 0) fk_error("setStencilImage: tiled stencil width %d is not a multiple of 32", ((fake_bitmap*)b)->width);
+	count("setStencilImage");
+}
 static void fk_clip(int x, int y, int w, int h) { (void)x; (void)y; (void)w; (void)h; }
 static void fk_clear_clip(void) { }
 static LCDBitmap* fk_copy_fb(void) { return (LCDBitmap*)bm_new(400, 240, "framebuffer"); }
