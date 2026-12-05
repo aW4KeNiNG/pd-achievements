@@ -150,15 +150,16 @@ static void fill_screen_dither(pda_color_t color, float transparency)
 static void draw_faded(LCDBitmap* img, int x, int y, float alpha)
 {
 	const struct playdate_graphics* g = v.pd->graphics;
-	if (!v.stencil) v.stencil = g->newBitmap(8, 8, kColorWhite);
+	/* The SDK crashes on a tiled stencil whose width is not a multiple of 32, so the 8x8 pattern is repeated four times. */
+	if (!v.stencil) v.stencil = g->newBitmap(32, 8, kColorWhite);
 	if (!v.stencil) { g->drawBitmap(img, x, y, kBitmapUnflipped); return; }
 	LCDPattern p;
 	pda_ui_dither(kColorWhite, 1.0f - alpha, p);   /* 1 bits = drawn */
 	g->pushContext(v.stencil);
 	g->clear(kColorBlack);
 	for (int row = 0; row < 8; row++)
-		for (int col = 0; col < 8; col++)
-			if (p[row] & (0x80 >> col)) g->setPixel(col, row, kColorWhite);
+		for (int col = 0; col < 32; col++)
+			if (p[row] & (0x80 >> (col % 8))) g->setPixel(col, row, kColorWhite);
 	g->popContext();
 	g->setStencilImage(v.stencil, 1);
 	g->drawBitmap(img, x, y, kBitmapUnflipped);
